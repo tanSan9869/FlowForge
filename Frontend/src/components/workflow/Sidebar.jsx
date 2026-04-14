@@ -14,7 +14,7 @@ function Sidebar() {
       data: {
         label: type,
         nodeType: type.toLowerCase(),
-        prompt: type === "Prompt" ? "" : "",
+        prompt: type === "AI" ? "" : undefined,
       },
     };
 
@@ -22,7 +22,7 @@ function Sidebar() {
   };
 
   return (
-    <div className="p-4 bg-gray-200 w-40">
+    <div className="p-4 bg-gray-200 w-58">
       <button onClick={() => createNode("Input")} className="block mb-2">
         Input Node
       </button>
@@ -32,7 +32,6 @@ function Sidebar() {
       <button onClick={() => createNode("Output")} className="block mb-2">
         Output Node
       </button>
-      <button onClick={() => createNode("Prompt")}>Prompt Node</button>
     </div>
   );
 }

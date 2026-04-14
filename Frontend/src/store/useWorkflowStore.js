@@ -57,24 +57,40 @@ export const useWorkflowStore = create(
 
   // CREATE WORKFLOW
   createWorkflow: async (name, description, user_id) => {
-    const { data, error } = await supabase
+    set({ loading: true, error: null });
+
+    const payload = {
+      name: String(name || "").trim(),
+      description: String(description || "").trim(),
+      user_id,
+    };
+
+    let response = await supabase
       .from("workflows")
-      .insert([
-      {
-        name,
-        description,
-        user_id,
-      },
-      ])
-      .select();
+      .insert([payload])
+      .select()
+      .single();
+
+    // Fallback for schemas without user_id column
+    if (response.error?.message?.toLowerCase().includes("user_id")) {
+      const { user_id: _, ...payloadWithoutUserId } = payload;
+      response = await supabase
+        .from("workflows")
+        .insert([payloadWithoutUserId])
+        .select()
+        .single();
+    }
+
+    const { data, error } = response;
 
     if (error) {
-      set({ error: error.message });
+      set({ error: error.message, loading: false });
       return { data: null, error };
     }
 
     set((state) => ({
-      workflows: [...state.workflows, ...data],
+      workflows: data ? [data, ...state.workflows] : state.workflows,
+      loading: false,
     }));
 
     return { data, error: null };
@@ -98,20 +114,42 @@ export const useWorkflowStore = create(
 
   saveWorkflow: async (id) => {
     const { nodes, edges } = useWorkflowStore.getState();
-    const { user } = useAuthStore.getState();
-
-    if (!user?.id || !id) {
-      return { error: { message: "Missing workflow id or user" } };
+    if (!id) {
+      return { error: { message: "Missing workflow id" } };
     }
 
-    const { error } = await supabase
+    set({ loading: true, error: null });
+
+    const { user } = useAuthStore.getState();
+    const sessionUser = user?.id
+      ? user
+      : (await supabase.auth.getUser()).data?.user || null;
+
+    let response = await supabase
       .from("workflows")
       .update({ nodes, edges })
       .eq("id", id)
-      .eq("user_id", user.id);
+      .select("id")
+      .single();
+
+    // If table has user_id and we know user, retry with ownership filter.
+    if (
+      response.error?.message?.toLowerCase().includes("user_id") &&
+      sessionUser?.id
+    ) {
+      response = await supabase
+        .from("workflows")
+        .update({ nodes, edges })
+        .eq("id", id)
+        .eq("user_id", sessionUser.id)
+        .select("id")
+        .single();
+    }
+
+    const { error } = response;
 
     if (error) {
-      set({ error: error.message });
+      set({ error: error.message, loading: false });
       return { error };
     }
 
@@ -119,6 +157,7 @@ export const useWorkflowStore = create(
       workflows: state.workflows.map((wf) =>
         wf.id === id ? { ...wf, nodes, edges } : wf
       ),
+      loading: false,
     }));
 
     return { error: null };

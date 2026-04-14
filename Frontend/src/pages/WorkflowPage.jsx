@@ -14,6 +14,7 @@ function WorkflowPage() {
   const [input, setInput] = useState("");
   const [result, setResult] = useState("");
   const [steps, setSteps] = useState([]);
+  const [structured, setStructured] = useState(null);
   const [saveMessage, setSaveMessage] = useState("");
 
   useEffect(() => {
@@ -36,6 +37,7 @@ function WorkflowPage() {
 
     setResult(res.data.result); // 🔥 IMPORTANT
     setSteps(Array.isArray(res.data.steps) ? res.data.steps : []);
+    setStructured(res.data.structured || null);
   };
 
   const onSave = async () => {
@@ -46,7 +48,7 @@ function WorkflowPage() {
 
     const { error } = await saveWorkflow(id);
     if (error) {
-      setSaveMessage("Save failed.");
+      setSaveMessage(`Save failed: ${error.message || "Unknown error"}`);
       return;
     }
 
@@ -95,7 +97,13 @@ function WorkflowPage() {
         </div>
 
         {saveMessage && (
-          <div className="mb-4 text-sm text-gray-700">{saveMessage}</div>
+          <div
+            className={`mb-4 text-sm ${
+              saveMessage.startsWith("Save failed") ? "text-red-600" : "text-green-700"
+            }`}
+          >
+            {saveMessage}
+          </div>
         )}
 
         {/* Workflow Editor */}
@@ -106,9 +114,32 @@ function WorkflowPage() {
           <h2 className="font-bold">Output:</h2>
 
           {result ? (
-            <p>{result}</p>
+            <pre className="whitespace-pre-wrap break-words text-sm">{result}</pre>
           ) : (
             <p className="text-gray-400">No output yet</p>
+          )}
+        </div>
+
+        <div className="mt-4 p-4 bg-gray-100 rounded">
+          <h2 className="font-bold">Structured Output:</h2>
+          {structured?.stages?.length ? (
+            <div className="space-y-3">
+              {structured.stages.map((stage) => (
+                <div key={`stage-${stage.stage}-${stage.nodeId}`} className="border rounded p-2 bg-white">
+                  <div className="text-sm font-semibold">Stage {stage.stage} | Prompt {stage.promptStage}</div>
+                  <div className="text-xs mt-1"><strong>Prompt:</strong> {stage.prompt || "(empty)"}</div>
+                  <div className="text-xs mt-1"><strong>Input:</strong> {stage.input}</div>
+                  <div className="text-xs mt-1"><strong>Output:</strong> {stage.output}</div>
+                </div>
+              ))}
+
+              <div className="border rounded p-2 bg-white">
+                <div className="text-sm font-semibold">Final Output</div>
+                <pre className="whitespace-pre-wrap break-words text-xs mt-1">{structured.finalOutput}</pre>
+              </div>
+            </div>
+          ) : (
+            <p className="text-gray-400">No structured output yet</p>
           )}
         </div>
 
@@ -120,7 +151,9 @@ function WorkflowPage() {
             <div className="space-y-3">
               {steps.map((step, index) => (
                 <div key={`${step.nodeId}-${index}`} className="border rounded p-2 bg-white">
-                  <div className="text-sm font-semibold">Level {step.level} | Node {step.nodeId}</div>
+                  <div className="text-sm font-semibold">
+                    Prompt {step.promptStage || 0} | Node {step.nodeId}
+                  </div>
                   <div className="text-xs mt-1"><strong>Prompt:</strong> {step.prompt || "(empty)"}</div>
                   <div className="text-xs mt-1"><strong>Input:</strong> {step.input}</div>
                   <div className="text-xs mt-1"><strong>Output:</strong> {step.output}</div>
@@ -139,7 +172,7 @@ function WorkflowPage() {
         {/* Debug */}
         <div className="mt-4 p-4 bg-gray-100 rounded">
           <h2 className="font-bold">Debug:</h2>
-          <pre>{JSON.stringify({ input, result, steps }, null, 2)}</pre>
+          <pre>{JSON.stringify({ input, result, steps, structured }, null, 2)}</pre>
         </div>
       </div>
     </div>

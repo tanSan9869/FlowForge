@@ -11,33 +11,41 @@ function CreateWorkflow() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [createError, setCreateError] = useState("");
+  const [isCreating, setIsCreating] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isCreating) return;
+
+    setIsCreating(true);
     setCreateError("");
 
     if (!user?.id) {
       setCreateError("You must be logged in.");
+      setIsCreating(false);
       return;
     }
 
     if (!name.trim()) {
       setCreateError("Workflow name is required.");
+      setIsCreating(false);
       return;
     }
 
     const { data, error } = await createWorkflow(name, description, user.id);
 
-    if (error || !data?.[0]?.id) {
+    if (error || !data?.id) {
       setCreateError(error?.message || "Could not create workflow.");
+      setIsCreating(false);
       return;
     }
 
     resetWorkflow();
-    navigate(`/workflow/${data[0].id}`);
+    navigate(`/workflow/${data.id}`);
 
     setName("");
     setDescription("");
+    setIsCreating(false);
   };
 
   return (
@@ -61,9 +69,9 @@ function CreateWorkflow() {
 
       <button
         className="bg-blue-500 text-white px-4 py-2 rounded"
-        disabled={!user?.id}
+        disabled={!user?.id || isCreating}
       >
-        Create
+        {isCreating ? "Creating..." : "Create"}
       </button>
 
       {createError && (

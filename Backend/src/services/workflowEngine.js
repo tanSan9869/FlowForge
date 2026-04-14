@@ -40,7 +40,14 @@ export const executeWorkflow = async (nodes, edges, input) => {
     return mergePrompts(fallbackPrompt, ...directPrompts);
   };
 
-  const traverse = async (node, currentPrompt, currentOutput, path, level) => {
+  const traverse = async (
+    node,
+    currentPrompt,
+    currentOutput,
+    path,
+    level,
+    promptStage
+  ) => {
     if (!node) return;
     if (path.has(node.id)) return;
 
@@ -59,18 +66,23 @@ export const executeWorkflow = async (nodes, edges, input) => {
     }
 
     if (type === "ai") {
-      const aiPrompt = getPromptForAiNode(node.id, currentPrompt);
+      const ownPrompt = typeof node.data?.prompt === "string" ? node.data.prompt : "";
+      const aiPrompt = mergePrompts(ownPrompt, getPromptForAiNode(node.id, currentPrompt));
+      const nextPromptStage = promptStage + 1;
       const inputBeforeAi = currentOutput;
       const finalPrompt = `${aiPrompt}\n\nInput:\n${inputBeforeAi}`;
       currentOutput = await runAI(finalPrompt);
       steps.push({
         level,
+        promptStage: nextPromptStage,
         nodeId: node.id,
         prompt: aiPrompt,
         input: inputBeforeAi,
         output: currentOutput,
       });
+      promptStage = nextPromptStage;
       console.log("[LEVEL]", level, "AI_OUTPUT_PREVIEW", String(currentOutput).slice(0, 120));
+      console.log("[LEVEL]", level, "PROMPT_STAGE", promptStage);
     }
 
     if (type === "output") {
@@ -102,11 +114,18 @@ export const executeWorkflow = async (nodes, edges, input) => {
     }
 
     for (const nextNode of nextNodes) {
-      await traverse(nextNode, currentPrompt, currentOutput, nextPath, level + 1);
+      await traverse(
+        nextNode,
+        currentPrompt,
+        currentOutput,
+        nextPath,
+        level + 1,
+        promptStage
+      );
     }
   };
 
-  await traverse(startNode, "", input, new Set(), 0);
+  await traverse(startNode, "", input, new Set(), 0, 0);
 
   let result = "";
 
@@ -120,5 +139,16 @@ export const executeWorkflow = async (nodes, edges, input) => {
     result,
     steps,
     outputs,
+    structured: {
+      finalOutput: result,
+      stages: steps.map((step, index) => ({
+        stage: index + 1,
+        promptStage: step.promptStage || index + 1,
+        nodeId: step.nodeId,
+        prompt: step.prompt,
+        input: step.input,
+        output: step.output,
+      })),
+    },
   };
 };

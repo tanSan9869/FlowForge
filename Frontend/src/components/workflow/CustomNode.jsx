@@ -33,8 +33,8 @@ function CustomNode({ id, data }) {
         {data.label}
       </div>
 
-      {/* 🔥 Prompt Input (ONLY for AI node) */}
-      {data.nodeType === "prompt" && (
+      {/* Prompt input inside AI node */}
+      {data.nodeType === "ai" && (
         <textarea
           value={data.prompt || ""}
           onChange={(e) => updatePrompt(e.target.value)}
@@ -45,8 +45,7 @@ function CustomNode({ id, data }) {
           
           className="nodrag nopan w-full text-xs border rounded p-1"
           placeholder="Enter prompt..."
-          type="text"
-          />
+        />
       )}
 
       {/* 🔥 Handles */}
